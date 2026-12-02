@@ -1,17 +1,15 @@
-// Jazz Piano Trio Synthesizer for "Jingle Bells" (Swing Arrangement in F Major)
-// Pure Web Audio API (no external audio assets):
-// - Warm Rhodes-style Jazz Electric Piano (7th/9th/13th rolled voicings + expressive melody)
-// - Plucked Acoustic Upright Walking Bass
-// - Soft Brushed Swing Ride & Hi-Hat Groove
-// - Generated Stereo Jazz-Club Hall Reverb + Glue Compressor
-// - Precision Web Audio lookahead scheduling for rock-solid swing timing on Mobile Chrome
+// Lightweight, Glitches-Free Jazz Piano Trio Synthesizer for "Jingle Bells" (F Major Swing)
+// Optimized for Mobile Chrome + 60fps WebGL coexistence:
+// - Custom PeriodicWave Rhodes & Upright Bass oscillators (1 osc + 1 gain per voice!)
+// - Persistent shared instrument buses (LPF + StereoPanner created ONCE, never per note)
+// - Ultra-lightweight Stereo Cross-Feedback Ambient Delay (replaces heavy ConvolverNode FFT)
+// - Explicit onended node disconnect (zero AudioNode accumulation/GC spikes)
+// - Beat-by-beat lookahead scheduler with background-tab drift recovery
 
-// MIDI note number -> frequency (Hz)
 function midiToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-// Note constants (F Major Jazz Palette)
 const N = {
   D2: 38, Eb2: 39, E2: 40, F2: 41, Fs2: 42, G2: 43, Ab2: 44, A2: 45, Bb2: 46, B2: 47,
   C3: 48, Db3: 49, D3: 50, Eb3: 51, E3: 52, F3: 53, Fs3: 54, G3: 55, Ab3: 56, A3: 57, Bb3: 58, B3: 59,
@@ -20,7 +18,7 @@ const N = {
   C6: 84, D6: 86, E6: 88, F6: 89, G6: 91, A6: 93,
 } as const;
 
-// Lush 4-note Jazz Piano Voicings (shell + color tones, sitting warmly in mid-register)
+// Lush 4-note Jazz Piano Voicings (7th / 9th / 13th)
 const CHORDS = {
   Fmaj9:  [N.F3, N.A3, N.E4, N.G4],
   Fmaj7:  [N.F3, N.A3, N.C4, N.E4],
@@ -45,12 +43,9 @@ const CHORDS = {
 type ChordName = keyof typeof CHORDS;
 
 interface MelodyNote {
-  /** Beat offset within the 4-beat bar (0..3.99; swung offbeat = x.64) */
   beat: number;
   midi: number;
-  /** Duration in beats */
   dur: number;
-  /** Relative velocity 0..1 */
   vel?: number;
 }
 
@@ -62,15 +57,11 @@ interface CompHit {
 }
 
 interface JazzBar {
-  /** 4-beat walking upright bass line */
   bass: [number, number, number, number];
-  /** Syncopated jazz piano comping chords */
   comp: CompHit[];
-  /** Right-hand melody notes */
   melody: MelodyNote[];
 }
 
-// 36-bar Jazz Swing Arrangement: 4-bar cozy intro + 16-bar Chorus + 16-bar Verse
 const INTRO_BARS: JazzBar[] = [
   {
     bass: [N.F2, N.G2, N.A2, N.C3],
@@ -122,7 +113,6 @@ const INTRO_BARS: JazzBar[] = [
 
 const MAIN_LOOP_BARS: JazzBar[] = [
   // === CHORUS (Bars 1-8) ===
-  // 1: Jin-gle bells,
   {
     bass: [N.F2, N.A2, N.C3, N.A2],
     comp: [
@@ -135,7 +125,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 2, midi: N.A4, dur: 1.75, vel: 0.92 },
     ],
   },
-  // 2: jin-gle bells,
   {
     bass: [N.F2, N.E2, N.D2, N.Fs2],
     comp: [
@@ -148,7 +137,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 2, midi: N.A4, dur: 1.75, vel: 0.92 },
     ],
   },
-  // 3: jin-gle all the
   {
     bass: [N.G2, N.Bb2, N.C3, N.E2],
     comp: [
@@ -162,7 +150,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.G4, dur: 0.45, vel: 0.78 },
     ],
   },
-  // 4: way!
   {
     bass: [N.F2, N.A2, N.C3, N.Eb3],
     comp: [
@@ -175,7 +162,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.A4, dur: 0.40, vel: 0.44 },
     ],
   },
-  // 5: Oh, what fun it
   {
     bass: [N.Bb2, N.D3, N.F3, N.B2],
     comp: [
@@ -189,7 +175,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.Bb4, dur: 0.45, vel: 0.78 },
     ],
   },
-  // 6: is to ride in a
   {
     bass: [N.C3, N.A2, N.D3, N.A2],
     comp: [
@@ -204,7 +189,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.A4, dur: 0.42, vel: 0.76 },
     ],
   },
-  // 7: one-horse o-pen
   {
     bass: [N.G2, N.B2, N.D3, N.F3],
     comp: [
@@ -218,7 +202,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.A4, dur: 0.85, vel: 0.88 },
     ],
   },
-  // 8: sleigh, hey!
   {
     bass: [N.C3, N.G2, N.E2, N.G2],
     comp: [
@@ -232,7 +215,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
   },
 
   // === CHORUS (Bars 9-16) ===
-  // 9: Jin-gle bells,
   {
     bass: [N.F2, N.A2, N.C3, N.D3],
     comp: [
@@ -245,7 +227,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 2, midi: N.A4, dur: 1.75, vel: 0.92 },
     ],
   },
-  // 10: jin-gle bells,
   {
     bass: [N.D3, N.C3, N.A2, N.Fs2],
     comp: [
@@ -258,7 +239,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 2, midi: N.A4, dur: 1.75, vel: 0.92 },
     ],
   },
-  // 11: jin-gle all the
   {
     bass: [N.G2, N.Bb2, N.C3, N.E2],
     comp: [
@@ -272,7 +252,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.G4, dur: 0.45, vel: 0.80 },
     ],
   },
-  // 12: way!
   {
     bass: [N.F2, N.A2, N.C3, N.Eb3],
     comp: [
@@ -284,7 +263,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.A4, dur: 0.40, vel: 0.50 },
     ],
   },
-  // 13: Oh, what fun it
   {
     bass: [N.Bb2, N.D3, N.F3, N.B2],
     comp: [
@@ -298,7 +276,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.Bb4, dur: 0.45, vel: 0.78 },
     ],
   },
-  // 14: is to ride in a
   {
     bass: [N.A2, N.C3, N.D3, N.Fs2],
     comp: [
@@ -313,7 +290,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.A4, dur: 0.42, vel: 0.76 },
     ],
   },
-  // 15: one-horse o-pen
   {
     bass: [N.G2, N.Bb2, N.C3, N.E2],
     comp: [
@@ -327,7 +303,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.G4, dur: 0.85, vel: 0.84 },
     ],
   },
-  // 16: sleigh! (ii-V turnaround into Verse)
   {
     bass: [N.F2, N.D2, N.G2, N.C3],
     comp: [
@@ -341,7 +316,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
   },
 
   // === VERSE (Bars 17-24): "Dashing through the snow..." ===
-  // 17: Dash-ing through the
   {
     bass: [N.F2, N.A2, N.C3, N.A2],
     comp: [
@@ -355,7 +329,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.F4, dur: 0.85, vel: 0.82 },
     ],
   },
-  // 18: snow, in a
   {
     bass: [N.F2, N.G2, N.A2, N.D2],
     comp: [
@@ -368,7 +341,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3.64, midi: N.C4, dur: 0.42, vel: 0.74 },
     ],
   },
-  // 19: one-horse o-pen
   {
     bass: [N.F2, N.A2, N.C3, N.Eb3],
     comp: [
@@ -382,7 +354,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.F4, dur: 0.85, vel: 0.82 },
     ],
   },
-  // 20: sleigh,
   {
     bass: [N.Bb2, N.A2, N.G2, N.F2],
     comp: [
@@ -393,7 +364,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 0, midi: N.D4, dur: 2.8, vel: 0.84 },
     ],
   },
-  // 21: O'er the fields we
   {
     bass: [N.G2, N.Bb2, N.D3, N.A2],
     comp: [
@@ -407,7 +377,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.G4, dur: 0.85, vel: 0.84 },
     ],
   },
-  // 22: go,
   {
     bass: [N.C3, N.B2, N.Bb2, N.G2],
     comp: [
@@ -418,7 +387,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 0, midi: N.E4, dur: 2.8, vel: 0.84 },
     ],
   },
-  // 23: laugh-ing all the
   {
     bass: [N.C3, N.G2, N.E2, N.G2],
     comp: [
@@ -432,7 +400,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.G4, dur: 0.85, vel: 0.82 },
     ],
   },
-  // 24: way!
   {
     bass: [N.F2, N.D2, N.G2, N.C3],
     comp: [
@@ -446,7 +413,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
   },
 
   // === VERSE (Bars 25-32): "Bells on bobtail ring..." ===
-  // 25: Bells on bob-tail
   {
     bass: [N.F2, N.A2, N.C3, N.A2],
     comp: [
@@ -460,7 +426,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.F4, dur: 0.85, vel: 0.82 },
     ],
   },
-  // 26: ring,
   {
     bass: [N.D2, N.F2, N.A2, N.D3],
     comp: [
@@ -471,7 +436,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 0, midi: N.C4, dur: 2.8, vel: 0.82 },
     ],
   },
-  // 27: mak-ing spir-its
   {
     bass: [N.F2, N.A2, N.C3, N.Eb3],
     comp: [
@@ -485,7 +449,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.F4, dur: 0.85, vel: 0.82 },
     ],
   },
-  // 28: bright,
   {
     bass: [N.Bb2, N.D3, N.F3, N.B2],
     comp: [
@@ -496,7 +459,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 0, midi: N.D4, dur: 2.8, vel: 0.84 },
     ],
   },
-  // 29: what fun it is
   {
     bass: [N.G2, N.Bb2, N.D3, N.F3],
     comp: [
@@ -510,7 +472,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.G4, dur: 0.85, vel: 0.84 },
     ],
   },
-  // 30: to ride and sing
   {
     bass: [N.C3, N.E2, N.G2, N.Bb2],
     comp: [
@@ -524,7 +485,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.C5, dur: 0.85, vel: 0.90 },
     ],
   },
-  // 31: a sleigh-ing song
   {
     bass: [N.G2, N.Bb2, N.C3, N.E2],
     comp: [
@@ -538,7 +498,6 @@ const MAIN_LOOP_BARS: JazzBar[] = [
       { beat: 3, midi: N.G4, dur: 0.85, vel: 0.84 },
     ],
   },
-  // 32: to-night! Oh! (smooth turnaround back to Chorus)
   {
     bass: [N.F2, N.D2, N.G2, N.C3],
     comp: [
@@ -553,28 +512,35 @@ const MAIN_LOOP_BARS: JazzBar[] = [
   },
 ];
 
-// F Major 9 sparkling celesta/vibraphone scale for ornament & star taps
-const TAP_JAZZ_NOTES = [
-  N.F5, N.G5, N.A5, N.C6, N.D6, N.E6, N.G6, N.A6,
-];
+const TAP_JAZZ_NOTES = [N.F5, N.G5, N.A5, N.C6, N.D6, N.E6, N.G6, N.A6];
 
 const BPM = 114;
 const BEAT_SEC = 60 / BPM;
-const BAR_SEC = BEAT_SEC * 4;
-const LOOKAHEAD_MS = 30;
-const SCHEDULE_AHEAD_SEC = 0.16;
+const LOOKAHEAD_MS = 35;
+const SCHEDULE_AHEAD_SEC = 0.22;
 
 class ChristmasJazzMusicBox {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private dryBus: GainNode | null = null;
-  private reverbSend: GainNode | null = null;
+
+  // Persistent shared instrument buses (eliminates per-note filter/panner allocation)
+  private melodyBus: GainNode | null = null;
+  private compBus: GainNode | null = null;
+  private bassBus: GainNode | null = null;
+  private brushBus: GainNode | null = null;
+  private chimeBus: GainNode | null = null;
+
+  // Pre-baked PeriodicWaves for warm single-oscillator timbre
+  private rhodesMelodyWave: PeriodicWave | null = null;
+  private rhodesCompWave: PeriodicWave | null = null;
+  private uprightBassWave: PeriodicWave | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private isMusicPlaying = false;
   private schedulerId: number | null = null;
-  private nextBarTime = 0;
+  private nextBeatTime = 0;
   private barIndex = 0;
+  private beatInBar = 0;
   private introDone = false;
 
   private ensureContext(): AudioContext | null {
@@ -586,50 +552,127 @@ class ChristmasJazzMusicBox {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
 
-      const ctx = new AudioCtx();
+      // Desktop Chrome defaults to tiny 'interactive' latency (~2.6ms), which easily underruns
+      // alongside 60fps WebGL postprocessing. 'playback' provides a smooth, glitch-free buffer.
+      let ctx: AudioContext;
+      try {
+        ctx = new AudioCtx({ latencyHint: 'playback' });
+      } catch {
+        ctx = new AudioCtx();
+      }
       this.ctx = ctx;
 
-      // Master bus with gentle glue compression
+      // Gentle master limiter/compressor
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
-      compressor.knee.setValueAtTime(18, ctx.currentTime);
-      compressor.ratio.setValueAtTime(3.2, ctx.currentTime);
-      compressor.attack.setValueAtTime(0.008, ctx.currentTime);
+      compressor.threshold.setValueAtTime(-14, ctx.currentTime);
+      compressor.knee.setValueAtTime(16, ctx.currentTime);
+      compressor.ratio.setValueAtTime(3.0, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.01, ctx.currentTime);
       compressor.release.setValueAtTime(0.18, ctx.currentTime);
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.92, ctx.currentTime);
 
-      const dryBus = ctx.createGain();
-      dryBus.gain.setValueAtTime(1.0, ctx.currentTime);
-
-      // Warm stereo jazz-club hall convolution reverb
-      const convolver = ctx.createConvolver();
-      convolver.buffer = this.createWarmReverbIR(ctx, 1.75, 2.8);
-
-      const reverbFilter = ctx.createBiquadFilter();
-      reverbFilter.type = 'lowpass';
-      reverbFilter.frequency.setValueAtTime(2600, ctx.currentTime);
-
-      const reverbReturn = ctx.createGain();
-      reverbReturn.gain.setValueAtTime(0.38, ctx.currentTime);
-
-      const reverbSend = ctx.createGain();
-      reverbSend.gain.setValueAtTime(1.0, ctx.currentTime);
-
-      dryBus.connect(compressor);
-      reverbSend.connect(convolver);
-      convolver.connect(reverbFilter);
-      reverbFilter.connect(reverbReturn);
-      reverbReturn.connect(compressor);
-
       compressor.connect(master);
       master.connect(ctx.destination);
 
-      this.masterGain = master;
-      this.dryBus = dryBus;
-      this.reverbSend = reverbSend;
+      // Ultra-lightweight warm stereo cross-feedback room ambience (zero FFT CPU cost!)
+      const ambientSend = ctx.createGain();
+      ambientSend.gain.setValueAtTime(1.0, ctx.currentTime);
+
+      const delayL = ctx.createDelay(0.5);
+      const delayR = ctx.createDelay(0.5);
+      delayL.delayTime.setValueAtTime(0.165, ctx.currentTime);
+      delayR.delayTime.setValueAtTime(0.245, ctx.currentTime);
+
+      const dampL = ctx.createBiquadFilter();
+      dampL.type = 'lowpass';
+      dampL.frequency.setValueAtTime(1750, ctx.currentTime);
+
+      const dampR = ctx.createBiquadFilter();
+      dampR.type = 'lowpass';
+      dampR.frequency.setValueAtTime(1650, ctx.currentTime);
+
+      const fbLtoR = ctx.createGain();
+      const fbRtoL = ctx.createGain();
+      fbLtoR.gain.setValueAtTime(0.32, ctx.currentTime);
+      fbRtoL.gain.setValueAtTime(0.32, ctx.currentTime);
+
+      const panL = this.createPanner(ctx, -0.65);
+      const panR = this.createPanner(ctx, 0.65);
+
+      const ambientReturn = ctx.createGain();
+      ambientReturn.gain.setValueAtTime(0.24, ctx.currentTime);
+
+      ambientSend.connect(delayL);
+      ambientSend.connect(delayR);
+      delayL.connect(dampL);
+      delayR.connect(dampR);
+      dampL.connect(fbLtoR);
+      fbLtoR.connect(delayR);
+      dampR.connect(fbRtoL);
+      fbRtoL.connect(delayL);
+
+      dampL.connect(panL);
+      dampR.connect(panR);
+      panL.connect(ambientReturn);
+      panR.connect(ambientReturn);
+      ambientReturn.connect(compressor);
+
+      // Helper to build a persistent filtered + panned instrument bus
+      const makeBus = (cutoffHz: number, pan: number, wetAmount: number, highpassHz = 0): GainNode => {
+        const input = ctx.createGain();
+        let node: AudioNode = input;
+
+        if (highpassHz > 0) {
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(highpassHz, ctx.currentTime);
+          node.connect(hp);
+          node = hp;
+        }
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(cutoffHz, ctx.currentTime);
+        lp.Q.setValueAtTime(0.7, ctx.currentTime);
+        node.connect(lp);
+
+        const panner = this.createPanner(ctx, pan);
+        lp.connect(panner);
+        panner.connect(compressor);
+
+        if (wetAmount > 0) {
+          const send = ctx.createGain();
+          send.gain.setValueAtTime(wetAmount, ctx.currentTime);
+          panner.connect(send);
+          send.connect(ambientSend);
+        }
+        return input;
+      };
+
+      this.melodyBus = makeBus(2400, 0.16, 0.42);
+      this.compBus = makeBus(1350, -0.18, 0.30);
+      this.bassBus = makeBus(360, -0.06, 0.08);
+      this.brushBus = makeBus(7200, 0.24, 0.16, 4400);
+      this.chimeBus = makeBus(4200, 0.0, 0.55);
+
+      // Bake warm PeriodicWaves once (fundamental + soft harmonic overtones in 1 oscillator)
+      this.rhodesMelodyWave = ctx.createPeriodicWave(
+        new Float32Array([0, 0, 0, 0, 0, 0]),
+        new Float32Array([0, 1.0, 0.22, 0.09, 0.03, 0.015])
+      );
+      this.rhodesCompWave = ctx.createPeriodicWave(
+        new Float32Array([0, 0, 0, 0, 0]),
+        new Float32Array([0, 1.0, 0.16, 0.05, 0.015])
+      );
+      this.uprightBassWave = ctx.createPeriodicWave(
+        new Float32Array([0, 0, 0, 0, 0]),
+        new Float32Array([0, 1.0, 0.34, 0.12, 0.04])
+      );
+
       this.noiseBuffer = this.createNoiseBuffer(ctx);
+      this.masterGain = master;
     }
 
     if (this.ctx.state === 'suspended') {
@@ -639,30 +682,17 @@ class ChristmasJazzMusicBox {
     return this.ctx;
   }
 
-  private createWarmReverbIR(ctx: AudioContext, durationSec: number, decay: number): AudioBuffer {
-    const sampleRate = ctx.sampleRate;
-    const length = Math.floor(sampleRate * durationSec);
-    const buffer = ctx.createBuffer(2, length, sampleRate);
-
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < length; i++) {
-        const t = i / length;
-        // Soft pre-delay fade-in + warm exponential tail
-        const fadeIn = Math.min(1, i / (sampleRate * 0.015));
-        const env = fadeIn * Math.pow(1 - t, decay);
-        const white = Math.random() * 2 - 1;
-        // Simple 1-pole lowpass damping for cozy wooden room warmth
-        lp = lp * 0.68 + white * 0.32;
-        data[i] = lp * env;
-      }
+  private createPanner(ctx: AudioContext, pan: number): AudioNode {
+    if (typeof ctx.createStereoPanner === 'function') {
+      const p = ctx.createStereoPanner();
+      p.pan.setValueAtTime(pan, ctx.currentTime);
+      return p;
     }
-    return buffer;
+    return ctx.createGain();
   }
 
   private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    const length = Math.floor(ctx.sampleRate * 0.6);
+    const length = Math.floor(ctx.sampleRate * 0.25);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -671,294 +701,211 @@ class ChristmasJazzMusicBox {
     return buffer;
   }
 
-  /**
-   * Warm Rhodes-style Jazz Electric Piano voice:
-   * Fundamental sine + gentle 2nd harmonic + soft bell tine attack through warm LPF
-   */
-  private playRhodesNote(
+  private playRhodesVoice(
     midi: number,
     startTime: number,
     durSec: number,
     velocity: number,
-    pan = 0,
-    isMelody = false
+    isMelody: boolean
   ) {
     const ctx = this.ctx;
-    if (!ctx || !this.dryBus || !this.reverbSend) return;
+    const bus = isMelody ? this.melodyBus : this.compBus;
+    const wave = isMelody ? this.rhodesMelodyWave : this.rhodesCompWave;
+    if (!ctx || !bus || !wave) return;
 
-    const freq = midiToFreq(midi);
-    const vol = (isMelody ? 0.135 : 0.068) * velocity;
-    const decayTime = Math.max(0.45, Math.min(2.6, durSec * 1.15 + 0.35));
+    const t0 = Math.max(ctx.currentTime + 0.004, startTime);
+    const vol = (isMelody ? 0.13 : 0.058) * velocity;
+    const decay = Math.max(0.38, Math.min(2.1, durSec * 1.08 + 0.28));
 
-    // Voice filter (warm Rhodes bell-to-velvet sweep)
-    const lpf = ctx.createBiquadFilter();
-    lpf.type = 'lowpass';
-    lpf.Q.setValueAtTime(0.8, startTime);
-    const brightCutoff = isMelody ? 3400 : 2100;
-    const warmCutoff = isMelody ? 1150 : 780;
-    lpf.frequency.setValueAtTime(brightCutoff, startTime);
-    lpf.frequency.exponentialRampToValueAtTime(warmCutoff, startTime + Math.min(0.45, decayTime));
-
-    // Main amp envelope
-    const voiceGain = ctx.createGain();
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.linearRampToValueAtTime(vol, startTime + 0.014);
-    voiceGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * 0.42), startTime + Math.min(0.35, decayTime * 0.5));
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + decayTime);
-
-    // Subtle stereo placement
-    const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime(pan, startTime);
-
-    // 1. Warm fundamental body
-    const oscFund = ctx.createOscillator();
-    oscFund.type = 'sine';
-    oscFund.frequency.setValueAtTime(freq, startTime);
-
-    // 2. Soft 2nd harmonic warmth (slight detune for Rhodes chorus shimmer)
-    const oscWarm = ctx.createOscillator();
-    const warmGain = ctx.createGain();
-    oscWarm.type = 'triangle';
-    oscWarm.frequency.setValueAtTime(freq * 2, startTime);
-    oscWarm.detune.setValueAtTime(isMelody ? 2.5 : -2.0, startTime);
-    warmGain.gain.setValueAtTime(isMelody ? 0.18 : 0.12, startTime);
-    warmGain.gain.exponentialRampToValueAtTime(0.01, startTime + Math.min(0.55, decayTime));
-
-    // 3. Delicate Rhodes tine attack kiss (3x harmonic, fast decay)
-    const oscTine = ctx.createOscillator();
-    const tineGain = ctx.createGain();
-    oscTine.type = 'sine';
-    oscTine.frequency.setValueAtTime(freq * 3, startTime);
-    tineGain.gain.setValueAtTime(isMelody ? 0.16 : 0.07, startTime);
-    tineGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
-
-    oscFund.connect(lpf);
-    oscWarm.connect(warmGain);
-    warmGain.connect(lpf);
-    oscTine.connect(tineGain);
-    tineGain.connect(lpf);
-
-    lpf.connect(voiceGain);
-    voiceGain.connect(panner);
-
-    panner.connect(this.dryBus);
-
-    const revTap = ctx.createGain();
-    revTap.gain.setValueAtTime(isMelody ? 0.55 : 0.36, startTime);
-    panner.connect(revTap);
-    revTap.connect(this.reverbSend);
-
-    const stopAt = startTime + decayTime + 0.06;
-    oscFund.start(startTime);
-    oscWarm.start(startTime);
-    oscTine.start(startTime);
-    oscFund.stop(stopAt);
-    oscWarm.stop(stopAt);
-    oscTine.stop(startTime + 0.14);
-  }
-
-  /**
-   * Plucked acoustic upright bass (woody low-mid clarity for headphones & mobile speakers)
-   */
-  private playUprightBass(midi: number, startTime: number, durSec: number, velocity = 0.85) {
-    const ctx = this.ctx;
-    if (!ctx || !this.dryBus || !this.reverbSend) return;
-
-    const freq = midiToFreq(midi);
-    const vol = 0.165 * velocity;
-    const decay = Math.min(0.75, durSec * 0.92);
-
-    const oscSub = ctx.createOscillator();
-    oscSub.type = 'sine';
-    oscSub.frequency.setValueAtTime(freq, startTime);
-
-    const oscWood = ctx.createOscillator();
-    const woodGain = ctx.createGain();
-    oscWood.type = 'triangle';
-    oscWood.frequency.setValueAtTime(freq * 2, startTime);
-    woodGain.gain.setValueAtTime(0.26, startTime);
-    woodGain.gain.exponentialRampToValueAtTime(0.02, startTime + 0.18);
-
-    const lpf = ctx.createBiquadFilter();
-    lpf.type = 'lowpass';
-    lpf.frequency.setValueAtTime(520, startTime);
-    lpf.frequency.exponentialRampToValueAtTime(210, startTime + decay);
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(wave);
+    osc.frequency.setValueAtTime(midiToFreq(midi), t0);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(vol, startTime + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + decay);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(
+      Math.max(0.0001, vol * 0.4),
+      t0 + Math.min(0.28, decay * 0.45)
+    );
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
 
-    const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime(-0.08, startTime);
+    osc.connect(gain);
+    gain.connect(bus);
 
-    oscSub.connect(lpf);
-    oscWood.connect(woodGain);
-    woodGain.connect(lpf);
-    lpf.connect(gain);
-    gain.connect(panner);
-    panner.connect(this.dryBus);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
 
-    const revTap = ctx.createGain();
-    revTap.gain.setValueAtTime(0.12, startTime);
-    panner.connect(revTap);
-    revTap.connect(this.reverbSend);
-
-    const stopAt = startTime + decay + 0.04;
-    oscSub.start(startTime);
-    oscWood.start(startTime);
-    oscSub.stop(stopAt);
-    oscWood.stop(stopAt);
+    osc.start(t0);
+    osc.stop(t0 + decay + 0.03);
   }
 
-  /**
-   * Whisper-soft jazz brush swing ride / hi-hat chick
-   */
+  private playUprightBass(midi: number, startTime: number, durSec: number, velocity: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.bassBus || !this.uprightBassWave) return;
+
+    const t0 = Math.max(ctx.currentTime + 0.004, startTime);
+    const vol = 0.17 * velocity;
+    const decay = Math.min(0.65, durSec * 0.9);
+
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(this.uprightBassWave);
+    osc.frequency.setValueAtTime(midiToFreq(midi), t0);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
+
+    osc.connect(gain);
+    gain.connect(this.bassBus);
+
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
+
+    osc.start(t0);
+    osc.stop(t0 + decay + 0.03);
+  }
+
   private playBrushHit(startTime: number, accent: 'ride' | 'skip' | 'chick') {
     const ctx = this.ctx;
-    if (!ctx || !this.dryBus || !this.reverbSend || !this.noiseBuffer) return;
+    if (!ctx || !this.brushBus || !this.noiseBuffer) return;
+
+    const t0 = Math.max(ctx.currentTime + 0.004, startTime);
+    const peak = accent === 'ride' ? 0.016 : accent === 'chick' ? 0.014 : 0.009;
+    const dur = accent === 'ride' ? 0.11 : accent === 'chick' ? 0.045 : 0.07;
 
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
 
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(accent === 'chick' ? 5200 : 4200, startTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(peak, t0 + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
 
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(accent === 'chick' ? 7600 : 6200, startTime);
-    bp.Q.setValueAtTime(accent === 'chick' ? 1.8 : 1.1, startTime);
+    src.connect(gain);
+    gain.connect(this.brushBus);
+
+    src.onended = () => {
+      src.disconnect();
+      gain.disconnect();
+    };
+
+    src.start(t0, Math.random() * 0.08, dur + 0.02);
+  }
+
+  private playBellChime(midi: number, startTime: number, volume = 0.085, decay = 1.25) {
+    const ctx = this.ctx;
+    if (!ctx || !this.chimeBus || !this.rhodesMelodyWave) return;
+
+    const t0 = Math.max(ctx.currentTime + 0.004, startTime);
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(this.rhodesMelodyWave);
+    osc.frequency.setValueAtTime(midiToFreq(midi), t0);
 
     const gain = ctx.createGain();
-    const peak = accent === 'ride' ? 0.017 : accent === 'chick' ? 0.014 : 0.010;
-    const dur = accent === 'ride' ? 0.14 : accent === 'chick' ? 0.055 : 0.085;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(volume, t0 + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
 
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peak, startTime + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+    osc.connect(gain);
+    gain.connect(this.chimeBus);
 
-    const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime(accent === 'chick' ? -0.25 : 0.28, startTime);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
 
-    src.connect(hp);
-    hp.connect(bp);
-    bp.connect(gain);
-    gain.connect(panner);
-    panner.connect(this.dryBus);
-
-    const revTap = ctx.createGain();
-    revTap.gain.setValueAtTime(0.24, startTime);
-    panner.connect(revTap);
-    revTap.connect(this.reverbSend);
-
-    src.start(startTime, Math.random() * 0.25, dur + 0.03);
+    osc.start(t0);
+    osc.stop(t0 + decay + 0.03);
   }
 
   /**
-   * Sparkling jazz vibraphone/celesta chime for tree & star tap interactions
+   * Schedules a single beat (beatInBar: 0..3) so AudioNode creation is evenly spread out
    */
-  private playBellChime(midi: number, startTime: number, volume = 0.09, decay = 1.45) {
-    const ctx = this.ctx;
-    if (!ctx || !this.dryBus || !this.reverbSend) return;
+  private scheduleBeat(bar: JazzBar, beat: number, beatStart: number) {
+    // 1. Walking Upright Bass
+    const bassVel = beat === 0 ? 0.94 : beat === 2 ? 0.86 : 0.78;
+    this.playUprightBass(bar.bass[beat], beatStart, BEAT_SEC * 0.94, bassVel);
 
-    const freq = midiToFreq(midi);
-
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const g1 = ctx.createGain();
-    const g2 = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(freq, startTime);
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * 4, startTime);
-
-    g1.gain.setValueAtTime(0.0001, startTime);
-    g1.gain.linearRampToValueAtTime(volume, startTime + 0.008);
-    g1.gain.exponentialRampToValueAtTime(0.0001, startTime + decay);
-
-    g2.gain.setValueAtTime(0.0001, startTime);
-    g2.gain.linearRampToValueAtTime(volume * 0.22, startTime + 0.005);
-    g2.gain.exponentialRampToValueAtTime(0.0001, startTime + decay * 0.35);
-
-    const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime((Math.random() - 0.5) * 0.45, startTime);
-
-    osc1.connect(g1);
-    osc2.connect(g2);
-    g1.connect(panner);
-    g2.connect(panner);
-
-    panner.connect(this.dryBus);
-    const revTap = ctx.createGain();
-    revTap.gain.setValueAtTime(0.65, startTime);
-    panner.connect(revTap);
-    revTap.connect(this.reverbSend);
-
-    osc1.start(startTime);
-    osc2.start(startTime);
-    osc1.stop(startTime + decay + 0.05);
-    osc2.stop(startTime + decay * 0.4);
-  }
-
-  private scheduleBar(bar: JazzBar, barStart: number) {
-    // 1. Walking Upright Bass (beats 0, 1, 2, 3 with subtle human timing)
-    for (let b = 0; b < 4; b++) {
-      const jitter = (Math.random() - 0.5) * 0.008;
-      const vel = b === 0 ? 0.94 : b === 2 ? 0.86 : 0.78;
-      this.playUprightBass(bar.bass[b], barStart + b * BEAT_SEC + jitter, BEAT_SEC * 0.95, vel);
-    }
-
-    // 2. Rolled Jazz Piano Comping Chords (warm left-center placement)
+    // 2. Rolled Jazz Piano Comping Chords occurring in [beat, beat + 1)
     for (const hit of bar.comp) {
-      const notes = CHORDS[hit.chord];
-      const baseTime = barStart + hit.beat * BEAT_SEC;
-      const vel = hit.vel ?? 0.72;
-      notes.forEach((midi, idx) => {
-        // Gentle pianist finger roll (14ms per voice)
-        const rollOffset = idx * 0.014 + (Math.random() - 0.5) * 0.004;
-        const pan = -0.22 + idx * 0.06;
-        this.playRhodesNote(midi, baseTime + rollOffset, hit.dur * BEAT_SEC, vel, pan, false);
-      });
+      if (hit.beat >= beat && hit.beat < beat + 1) {
+        const offsetSec = (hit.beat - beat) * BEAT_SEC;
+        const notes = CHORDS[hit.chord];
+        const vel = hit.vel ?? 0.72;
+        notes.forEach((midi, idx) => {
+          this.playRhodesVoice(
+            midi,
+            beatStart + offsetSec + idx * 0.013,
+            hit.dur * BEAT_SEC,
+            vel,
+            false
+          );
+        });
+      }
     }
 
-    // 3. Expressive Right-Hand Jazz Melody (slightly right of center)
+    // 3. Right-Hand Melody Notes occurring in [beat, beat + 1)
     for (const note of bar.melody) {
-      const jitter = (Math.random() - 0.5) * 0.007;
-      const t = barStart + note.beat * BEAT_SEC + jitter;
-      const vel = note.vel ?? 0.86;
-      this.playRhodesNote(note.midi, t, note.dur * BEAT_SEC, vel, 0.16, true);
+      if (note.beat >= beat && note.beat < beat + 1) {
+        const offsetSec = (note.beat - beat) * BEAT_SEC;
+        this.playRhodesVoice(
+          note.midi,
+          beatStart + offsetSec,
+          note.dur * BEAT_SEC,
+          note.vel ?? 0.86,
+          true
+        );
+      }
     }
 
-    // 4. Soft Brushed Swing Ride + Hi-Hat Chick on 2 & 4
-    this.playBrushHit(barStart + 0 * BEAT_SEC, 'ride');
-    this.playBrushHit(barStart + 1 * BEAT_SEC, 'ride');
-    this.playBrushHit(barStart + 1 * BEAT_SEC, 'chick');
-    this.playBrushHit(barStart + 1.64 * BEAT_SEC, 'skip');
-    this.playBrushHit(barStart + 2 * BEAT_SEC, 'ride');
-    this.playBrushHit(barStart + 3 * BEAT_SEC, 'ride');
-    this.playBrushHit(barStart + 3 * BEAT_SEC, 'chick');
-    this.playBrushHit(barStart + 3.64 * BEAT_SEC, 'skip');
+    // 4. Soft Swing Brush Ride & Hi-Hat Chick
+    this.playBrushHit(beatStart, 'ride');
+    if (beat === 1 || beat === 3) {
+      this.playBrushHit(beatStart, 'chick');
+      this.playBrushHit(beatStart + 0.64 * BEAT_SEC, 'skip');
+    }
   }
 
   private tickScheduler = () => {
     if (!this.isMusicPlaying || !this.ctx) return;
 
-    while (this.nextBarTime < this.ctx.currentTime + SCHEDULE_AHEAD_SEC) {
+    // Wait until AudioContext is actually running
+    if (this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+
+    // Drift recovery guard: if tab was backgrounded or stalled, never dump missed beats at once!
+    if (this.nextBeatTime < now - 0.35) {
+      this.nextBeatTime = now + 0.05;
+    }
+
+    // Cap to max 2 beats per tick for guaranteed smooth CPU budget
+    let scheduled = 0;
+    while (this.nextBeatTime < now + SCHEDULE_AHEAD_SEC && scheduled < 2) {
       const bar = !this.introDone
         ? INTRO_BARS[this.barIndex]
         : MAIN_LOOP_BARS[this.barIndex];
 
-      this.scheduleBar(bar, this.nextBarTime);
-      this.nextBarTime += BAR_SEC;
-      this.barIndex += 1;
+      this.scheduleBeat(bar, this.beatInBar, this.nextBeatTime);
+      this.nextBeatTime += BEAT_SEC;
+      this.beatInBar += 1;
+      scheduled += 1;
 
-      if (!this.introDone && this.barIndex >= INTRO_BARS.length) {
-        this.introDone = true;
-        this.barIndex = 0;
-      } else if (this.introDone && this.barIndex >= MAIN_LOOP_BARS.length) {
-        this.barIndex = 0;
+      if (this.beatInBar >= 4) {
+        this.beatInBar = 0;
+        this.barIndex += 1;
+        if (!this.introDone && this.barIndex >= INTRO_BARS.length) {
+          this.introDone = true;
+          this.barIndex = 0;
+        } else if (this.introDone && this.barIndex >= MAIN_LOOP_BARS.length) {
+          this.barIndex = 0;
+        }
       }
     }
   };
@@ -970,14 +917,13 @@ class ChristmasJazzMusicBox {
 
     const now = ctx.currentTime + 0.01;
     if (special) {
-      // Sparkling Fmaj9 jazz harp glissando for tapping the star
       const chord = [N.F5, N.A5, N.C6, N.E6, N.G6, N.A6];
       chord.forEach((midi, idx) => {
-        this.playBellChime(midi, now + idx * 0.055, 0.085, 1.6);
+        this.playBellChime(midi, now + idx * 0.055, 0.08, 1.4);
       });
     } else {
       const midi = TAP_JAZZ_NOTES[Math.floor(Math.random() * TAP_JAZZ_NOTES.length)];
-      this.playBellChime(midi, now, 0.075, 1.15);
+      this.playBellChime(midi, now, 0.072, 1.05);
     }
   }
 
@@ -993,24 +939,34 @@ class ChristmasJazzMusicBox {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      if (this.masterGain) {
-        const now = ctx.currentTime;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(0.0001, now);
-        this.masterGain.gain.linearRampToValueAtTime(0.92, now + 0.12);
-      }
+      const startPlayback = () => {
+        if (!this.isMusicPlaying || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (this.masterGain) {
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(0.0001, now);
+          this.masterGain.gain.linearRampToValueAtTime(0.92, now + 0.12);
+        }
+        this.introDone = false;
+        this.barIndex = 0;
+        this.beatInBar = 0;
+        this.nextBeatTime = now + 0.06;
+        this.tickScheduler();
+        if (this.schedulerId === null) {
+          this.schedulerId = window.setInterval(this.tickScheduler, LOOKAHEAD_MS);
+        }
+      };
 
-      this.introDone = false;
-      this.barIndex = 0;
-      this.nextBarTime = ctx.currentTime + 0.06;
-      this.tickScheduler();
-      this.schedulerId = window.setInterval(this.tickScheduler, LOOKAHEAD_MS);
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(startPlayback).catch(() => {});
+      } else {
+        startPlayback();
+      }
     } else if (this.ctx && this.masterGain) {
-      // Smooth short fade-out so stopping never clicks
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.18);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.16);
     }
   }
 
@@ -1020,8 +976,14 @@ class ChristmasJazzMusicBox {
       this.ctx.close().catch(() => {});
       this.ctx = null;
       this.masterGain = null;
-      this.dryBus = null;
-      this.reverbSend = null;
+      this.melodyBus = null;
+      this.compBus = null;
+      this.bassBus = null;
+      this.brushBus = null;
+      this.chimeBus = null;
+      this.rhodesMelodyWave = null;
+      this.rhodesCompWave = null;
+      this.uprightBassWave = null;
       this.noiseBuffer = null;
     }
   }
