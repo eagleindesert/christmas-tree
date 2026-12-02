@@ -94,7 +94,7 @@ export function App() {
     const next = !soundOn;
     setSoundOn(next);
     musicBox.setPlaying(next);
-    flashStatus(next ? '오르골 재생' : '오르골 끄기');
+    flashStatus(next ? '재즈 징글벨 재생 ♪' : '음악 끄기');
   };
 
   const toggleRenderMode = () => {
@@ -174,7 +174,7 @@ export function App() {
             type="button"
             className={`util-orb ${soundOn ? 'is-on' : ''} ${uiHidden ? 'is-hidden' : ''}`}
             onClick={toggleSound}
-            aria-label={soundOn ? '오르골 끄기' : '오르골 켜기'}
+            aria-label={soundOn ? '음악 끄기' : '재즈 징글벨 켜기'}
           >
             {soundOn ? <Music size={16} strokeWidth={1.75} /> : <VolumeX size={16} strokeWidth={1.75} />}
           </button>
