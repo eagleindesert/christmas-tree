@@ -11,8 +11,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# 빌드에 필요한 설정 및 소스만 복사 (최종 런타임 이미지에는 포함되지 않음)
+# 빌드에 필요한 설정, 정적 에셋 및 소스만 복사 (최종 런타임 이미지에는 포함되지 않음)
 COPY index.html tsconfig.json vite.config.ts ./
+COPY public ./public
 COPY src ./src
 
 # TypeScript 검증 + 애플리케이션 청크 난독화/최소화 적용 정적 빌드

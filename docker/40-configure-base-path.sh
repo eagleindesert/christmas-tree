@@ -85,6 +85,17 @@ server {
         return 200 "ok\n";
     }
 ${SUBPATH_LOCATIONS}
+    # 오디오 사운드트랙 정적 서빙 (gzip 비활성화로 Range 요청/스트리밍 안정화)
+    location ^~ /audio/ {
+        gzip off;
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        try_files \$uri =404;
+    }
+
     # Vite 해시 정적 에셋 장기 캐싱
     location ^~ /assets/ {
         expires 1y;
