@@ -1,0 +1,19 @@
+services:
+  christmas-tree:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${DOCKER_IMAGE:-eagleindesert/christmas-tree}:${IMAGE_TAG:-local}
+    container_name: ${CONTAINER_NAME:-christmas-tree}
+    restart: unless-stopped
+    ports:
+      # UFW 우회 방지를 위해 반드시 127.0.0.1 에만 바인딩 (0.0.0.0 금지)
+      - "127.0.0.1:${HOST_PORT:-8082}:80"
+    environment:
+      APP_BASE_PATH: ${APP_BASE_PATH:-/christmas-tree}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

@@ -1,0 +1,32 @@
+# 비밀 정보 및 환경변수 파일 (절대 컨테이너 빌드 컨텍스트에 포함 금지)
+.env
+.env.secret
+.env.*
+!.env.example
+!.env.secret.example
+
+# Git 및 문서
+.git
+.gitignore
+README.md
+
+# 로컬 빌드/의존성 및 캐시
+node_modules
+dist
+dist-ssr
+build
+*.tsbuildinfo
+*.log
+logs
+
+# Compose 및 운영/배포 스크립트
+docker-compose.yaml
+docker-compose-deployment.yaml
+start.sh
+scripts/
+
+# 에디터 및 OS 임시 파일
+.vscode
+.idea
+.DS_Store
+*.sw?

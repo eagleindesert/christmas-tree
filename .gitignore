@@ -20,8 +20,10 @@ build
 
 # Environment variables
 .env
+.env.secret
 .env.*
 !.env.example
+!.env.secret.example
 
 # TypeScript cache
 *.tsbuildinfo
