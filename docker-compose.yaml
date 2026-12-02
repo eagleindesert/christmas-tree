@@ -10,7 +10,8 @@ services:
       # UFW 우회 방지를 위해 반드시 127.0.0.1 에만 바인딩 (0.0.0.0 금지)
       - "127.0.0.1:${HOST_PORT:-8082}:80"
     environment:
-      APP_BASE_PATH: ${APP_BASE_PATH:-/christmas-tree}
+      # 로컬 직접 접속(호스트 Nginx 미경유)은 기본 / 사용 (서브패스 로컬 테스트 시에만 LOCAL_APP_BASE_PATH 지정)
+      APP_BASE_PATH: ${LOCAL_APP_BASE_PATH:-/}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
       interval: 30s

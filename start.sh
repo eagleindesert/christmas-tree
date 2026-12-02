@@ -89,11 +89,11 @@ HOST_PORT="$(read_env_var HOST_PORT 8082)"
 APP_BASE_PATH="$(read_env_var APP_BASE_PATH /christmas-tree)"
 PUBLIC_BASE_URL="$(read_env_var PUBLIC_BASE_URL "")"
 NORMALIZED_PATH="$(normalize_base_path "${APP_BASE_PATH}")"
-LOCAL_URL="http://127.0.0.1:${HOST_PORT}${NORMALIZED_PATH}"
+LOCAL_URL="http://127.0.0.1:${HOST_PORT}/"
 
 if [[ -n "${PUBLIC_BASE_URL}" ]]; then
   PUBLIC_URL="${PUBLIC_BASE_URL%/}${NORMALIZED_PATH}"
   echo "애플리케이션 접속 주소: ${PUBLIC_URL} (로컬: ${LOCAL_URL})"
 else
-  echo "애플리케이션 접속 주소: ${LOCAL_URL}"
+  echo "애플리케이션 접속 주소: ${LOCAL_URL} (호스트 Nginx 엔드포인트: ${NORMALIZED_PATH})"
 fi

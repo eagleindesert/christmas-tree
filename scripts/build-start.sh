@@ -73,7 +73,7 @@ cd "${ROOT_DIR}"
 docker compose -f "${COMPOSE_FILE}" up -d --build
 
 HOST_PORT="$(read_env_var HOST_PORT 8082)"
-APP_BASE_PATH="$(read_env_var APP_BASE_PATH /christmas-tree)"
-NORMALIZED_PATH="$(normalize_base_path "${APP_BASE_PATH}")"
+LOCAL_APP_BASE_PATH="$(read_env_var LOCAL_APP_BASE_PATH /)"
+NORMALIZED_PATH="$(normalize_base_path "${LOCAL_APP_BASE_PATH}")"
 
 echo "애플리케이션 접속 주소: http://127.0.0.1:${HOST_PORT}${NORMALIZED_PATH}"
